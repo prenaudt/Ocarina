@@ -1,4 +1,5 @@
-```sudo apt update
+```
+sudo apt update
 sudo apt install python3-tk chrony
 
 chmod +x timeSync_monitor.py
@@ -6,7 +7,8 @@ chmod +x timeSync_monitor.py
 ```
 
 For the current VN-310 configuration:
-```./timeSync_monitor.py \
+```
+    ./timeSync_monitor.py \
     --pps-device /dev/pps_vn310 \
     --pps-sysfs-name serial0 \
     --pps-source-name PPS \
@@ -15,7 +17,8 @@ For the current VN-310 configuration:
 ```
 
 If NMEA has not yet been added to chrony
-```./timeSync_monitor.py --no-require-nmea
+```
+    ./timeSync_monitor.py --no-require-nmea
 ```
 
 The program deliberately uses:
