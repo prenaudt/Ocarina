@@ -29,7 +29,6 @@ The program deliberately uses:
     /sys/class/pps/pps*/assert
     /sys/class/pps/pps*/clear
 
-```markdown
 # VN-310 Time Synchronization Health Monitor
 
 A Python 3 graphical application for monitoring the health of a Linux time-synchronization stack built around:
