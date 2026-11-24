@@ -1,19 +1,22 @@
-sudo apt update
+```sudo apt update
 sudo apt install python3-tk chrony
 
 chmod +x time_sync_gui.py
 ./time_sync_gui.py
+```
 
 For the current VN-310 configuration:
-./time_sync_gui.py \
+```./time_sync_gui.py \
     --pps-device /dev/pps_vn310 \
     --pps-sysfs-name serial0 \
     --pps-source-name PPS \
     --nmea-source-name NMEA \
     --startup-grace 120
+```
 
 If NMEA has not yet been added to chrony
-./time_sync_gui.py --no-require-nmea
+```./time_sync_gui.py --no-require-nmea
+```
 
 The program deliberately uses:
 
