@@ -1,12 +1,12 @@
 ```sudo apt update
 sudo apt install python3-tk chrony
 
-chmod +x time_sync_gui.py
-./time_sync_gui.py
+chmod +x timeSync_monitor.py
+./timeSync_monitor.py
 ```
 
 For the current VN-310 configuration:
-```./time_sync_gui.py \
+```./timeSync_monitor.py \
     --pps-device /dev/pps_vn310 \
     --pps-sysfs-name serial0 \
     --pps-source-name PPS \
@@ -15,7 +15,7 @@ For the current VN-310 configuration:
 ```
 
 If NMEA has not yet been added to chrony
-```./time_sync_gui.py --no-require-nmea
+```./timeSync_monitor.py --no-require-nmea
 ```
 
 The program deliberately uses:
@@ -296,26 +296,26 @@ lsmod | grep -E '(^|_)pps'
 
 ## Installation
 
-Assuming the application is saved as `time_sync_gui.py`:
+Assuming the application is saved as `timeSync_monitor.py`:
 
 ```bash
 mkdir -p ~/vn310-time-monitor
-cp time_sync_gui.py ~/vn310-time-monitor/
+cp timeSync_monitor.py ~/vn310-time-monitor/
 cd ~/vn310-time-monitor
 
-chmod +x time_sync_gui.py
+chmod +x timeSync_monitor.py
 ```
 
 Run a syntax check:
 
 ```bash
-python3 -m py_compile time_sync_gui.py
+python3 -m py_compile timeSync_monitor.py
 ```
 
 Display command-line help:
 
 ```bash
-./time_sync_gui.py --help
+./timeSync_monitor.py --help
 ```
 
 No third-party Python packages are required.
@@ -323,7 +323,7 @@ No third-party Python packages are required.
 ### Optional system-wide installation
 
 ```bash
-sudo install -m 0755 time_sync_gui.py \
+sudo install -m 0755 timeSync_monitor.py \
     /usr/local/bin/vn310-time-monitor
 ```
 
@@ -340,7 +340,7 @@ vn310-time-monitor
 ### Default configuration
 
 ```bash
-./time_sync_gui.py
+./timeSync_monitor.py
 ```
 
 The defaults expect:
@@ -357,7 +357,7 @@ Startup grace:     120 seconds
 ### Explicit configuration
 
 ```bash
-./time_sync_gui.py \
+./timeSync_monitor.py \
     --pps-device /dev/pps_vn310 \
     --pps-sysfs-name serial0 \
     --pps-source-name PPS \
@@ -372,7 +372,7 @@ Startup grace:     120 seconds
 Use this only when the system intentionally does not have an NMEA refclock:
 
 ```bash
-./time_sync_gui.py --no-require-nmea
+./timeSync_monitor.py --no-require-nmea
 ```
 
 This suppresses NMEA-specific health faults. It does not solve the fundamental ambiguity of using PPS without a time-of-day source.
@@ -383,7 +383,7 @@ Tkinter requires a graphical display. When using SSH with X11 forwarding:
 
 ```bash
 ssh -X user@vehicle-computer
-./time_sync_gui.py
+./timeSync_monitor.py
 ```
 
 If Tk cannot connect to a display, it reports an error similar to:
@@ -401,7 +401,7 @@ For permanently headless monitoring, the collection and health-evaluation classe
 Display all options:
 
 ```bash
-./time_sync_gui.py --help
+./timeSync_monitor.py --help
 ```
 
 ### `--sample-period SECONDS`
@@ -417,7 +417,7 @@ Default:
 Example:
 
 ```bash
-./time_sync_gui.py --sample-period 0.5
+./timeSync_monitor.py --sample-period 0.5
 ```
 
 Each monitoring cycle invokes three `chronyc` commands, so extremely short periods can create unnecessary process and Chrony control-socket activity.
@@ -435,7 +435,7 @@ Default:
 Example:
 
 ```bash
-./time_sync_gui.py --chronyc-timeout 5
+./timeSync_monitor.py --chronyc-timeout 5
 ```
 
 A timeout is reported as a Chrony availability failure.
@@ -453,7 +453,7 @@ Default:
 Example:
 
 ```bash
-./time_sync_gui.py --startup-grace 60
+./timeSync_monitor.py --startup-grace 60
 ```
 
 ### `--pps-device PATH`
@@ -469,7 +469,7 @@ Default:
 Example:
 
 ```bash
-./time_sync_gui.py --pps-device /dev/pps0
+./timeSync_monitor.py --pps-device /dev/pps0
 ```
 
 A stable udev link is preferable to a numeric `/dev/ppsN` path because the numeric assignment can change.
@@ -523,7 +523,7 @@ Disables faults for a missing or stale NMEA source.
 This is a flag and takes no value:
 
 ```bash
-./time_sync_gui.py --no-require-nmea
+./timeSync_monitor.py --no-require-nmea
 ```
 
 ---
@@ -1456,7 +1456,7 @@ Healthy output should eventually show:
 ## 7. Start the GUI
 
 ```bash
-./time_sync_gui.py
+./timeSync_monitor.py
 ```
 
 Allow the acquisition process to finish before judging non-immediate warning conditions.
@@ -1661,13 +1661,13 @@ chronyc -n sources
 If the source name is not `NMEA`, pass the actual name:
 
 ```bash
-./time_sync_gui.py --nmea-source-name ACTUAL_NAME
+./timeSync_monitor.py --nmea-source-name ACTUAL_NAME
 ```
 
 If the system intentionally has no NMEA source:
 
 ```bash
-./time_sync_gui.py --no-require-nmea
+./timeSync_monitor.py --no-require-nmea
 ```
 
 ## Program reports an unexpected Chrony CSV format
@@ -1692,7 +1692,7 @@ The health check does not fail from a single unchanged sample. It measures elaps
 If errors occur repeatedly, reduce the sample period slightly:
 
 ```bash
-./time_sync_gui.py --sample-period 0.8
+./timeSync_monitor.py --sample-period 0.8
 ```
 
 or inspect the raw counters directly:
@@ -1840,15 +1840,15 @@ The monitor provides evidence but does not define the complete vehicle safety po
 ## Static checks
 
 ```bash
-python3 -m py_compile time_sync_gui.py
+python3 -m py_compile timeSync_monitor.py
 ```
 
 Optional tools:
 
 ```bash
 python3 -m pip install --user ruff mypy
-ruff check time_sync_gui.py
-mypy time_sync_gui.py
+ruff check timeSync_monitor.py
+mypy timeSync_monitor.py
 ```
 
 Tkinter type coverage may require additional stubs or targeted exclusions.
@@ -2070,13 +2070,13 @@ This permits the same health contract to be used consistently across multiple au
 Start the GUI:
 
 ```bash
-./time_sync_gui.py
+./timeSync_monitor.py
 ```
 
 Run with explicit VN-310 settings:
 
 ```bash
-./time_sync_gui.py \
+./timeSync_monitor.py \
     --pps-device /dev/pps_vn310 \
     --pps-sysfs-name serial0 \
     --pps-source-name PPS \
