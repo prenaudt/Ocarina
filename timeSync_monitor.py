@@ -421,31 +421,47 @@ class ChronyClient:
 
     def tracking(self) -> TrackingStatus:
         rows = self.rows(self.run("tracking"))
-
         if not rows:
             raise RuntimeError("chronyc tracking returned no CSV rows")
 
         fields = rows[0]
 
-        if len(fields) < 14:
+        # Some chronyc versions insert a reference-name column after reference ID:
+        #
+        # Legacy:
+        #   ref_id, stratum, ref_time, system_time, ...
+        #
+        # Newer:
+        #   ref_id, ref_name, stratum, ref_time, system_time, ...
+        #
+        has_reference_name = (
+            len(fields) >= 14
+            and safe_int(fields[1]) is None
+            and safe_int(fields[2]) is not None
+        )
+        shift = 1 if has_reference_name else 0
+
+        required_columns = 13 + shift
+        if len(fields) < required_columns:
             raise RuntimeError(
                 "unexpected chronyc tracking CSV format: "
-                f"expected at least 14 columns, received {len(fields)}: {fields!r}"
+                f"expected at least {required_columns} columns, "
+                f"received {len(fields)}: {fields!r}"
             )
 
         return TrackingStatus(
             reference_id=fields[0],
-            stratum=safe_int(fields[1]),
-            reference_time=fields[2],
-            system_time_s=safe_float(fields[3]),
-            last_offset_s=safe_float(fields[4]),
-            rms_offset_s=safe_float(fields[5]),
-            frequency_ppm=safe_float(fields[6]),
-            residual_frequency_ppm=safe_float(fields[7]),
-            skew_ppm=safe_float(fields[8]),
-            root_delay_s=safe_float(fields[9]),
-            root_dispersion_s=safe_float(fields[10]),
-            update_interval_s=safe_float(fields[11]),
+            stratum=safe_int(fields[1 + shift]),
+            reference_time=fields[2 + shift],
+            system_time_s=safe_float(fields[3 + shift]),
+            last_offset_s=safe_float(fields[4 + shift]),
+            rms_offset_s=safe_float(fields[5 + shift]),
+            frequency_ppm=safe_float(fields[6 + shift]),
+            residual_frequency_ppm=safe_float(fields[7 + shift]),
+            skew_ppm=safe_float(fields[8 + shift]),
+            root_delay_s=safe_float(fields[9 + shift]),
+            root_dispersion_s=safe_float(fields[10 + shift]),
+            update_interval_s=safe_float(fields[11 + shift]),
             leap_status=normalize_leap_status(fields[-1]),
         )
 
