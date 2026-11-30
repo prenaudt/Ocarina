@@ -678,7 +678,10 @@ class KernelPpsMonitor:
         }
 
         if valid_edge_ages:
-            freshest_edge = min(valid_edge_ages, key=valid_edge_ages.get)
+            freshest_edge = min(
+                valid_edge_ages,
+                key=lambda name: valid_edge_ages[name],
+            )
             freshest_age = valid_edge_ages[freshest_edge]
         else:
             freshest_edge = None
