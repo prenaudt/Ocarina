@@ -490,11 +490,11 @@ Ask concise questions only when the missing data prevents diagnosis.
 
 ### Recommended input template
 
-Overall status:
-Monitor messages:
-Time since boot:
-Time since Chrony restart:
-Time since PPS service restart:
+Overall status:\
+Monitor messages:\
+Time since boot:\
+Time since Chrony restart:\
+Time since PPS service restart:\
 
 Kernel PPS:
 - Device:
