@@ -6,12 +6,12 @@ Trigger recovery only when ALL are true for ≥15 seconds:
 
 Action:
 ```bash
-	sudo systemctl restart gpsd.service
-	sleep 5
+sudo systemctl restart gpsd.service
+sleep 5
 
-	timeout 8 ntpshmmon
-	gpspipe -w -n 15
-	chronyc sources -v
+timeout 8 ntpshmmon
+gpspipe -w -n 15
+chronyc sources -v
 ```
 
 Then:
