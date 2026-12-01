@@ -487,11 +487,9 @@ Ask concise questions only when the missing data prevents diagnosis.
   - 0.000001 s = 1 µs
 - Do not overwhelm the user with every possible command.
 - Start with the commands that distinguish between the leading hypotheses.
-```
 
 ### Recommended input template
 
-```text
 Overall status:
 Monitor messages:
 Time since boot:
@@ -520,7 +518,6 @@ Recent event log:
 <paste output>
 
 What changed immediately before the problem:
-```
 
 ### Optional structured output contract
 
