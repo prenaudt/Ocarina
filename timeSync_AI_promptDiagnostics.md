@@ -494,7 +494,7 @@ Overall status:\
 Monitor messages:\
 Time since boot:\
 Time since Chrony restart:\
-Time since PPS service restart:\
+Time since PPS service restart:
 
 Kernel PPS:
 - Device:
@@ -558,12 +558,12 @@ What changed immediately before the problem:
 }
 ```
 
-The diagnostic sequence mirrors the developed monitor: validate the kernel PPS device and sequence, then Chrony PPS/NMEA ingestion, source selection, clock quality, and independent NTP agreement. The original design explicitly combines `/dev/pps_vn310`, sysfs PPS data, `chronyc tracking`, `sources`, and `sourcestats` because no single command verifies every timing layer [1].
+The diagnostic sequence mirrors the developed monitor: validate the kernel PPS device and sequence, then Chrony PPS/NMEA ingestion, source selection, clock quality, and independent NTP agreement. The original design explicitly combines `/dev/pps_vn310`, sysfs PPS data, `chronyc tracking`, `sources`, and `sourcestats` because no single command verifies every timing layer.
 
 Important model-specific knowledge included above:
 
-- Chrony reach `377` is octal and means eight successful recent polls [1].
-- PPS can be electrically healthy while missing NMEA leaves Chrony unable to identify the correct second [1].
-- The approximately 100 ms assert/clear separation is pulse width, not capture latency; adding a 100 ms offset when `clear` is already on-time creates an error [1].
-- A healthy state requires advancing PPS counters, valid NMEA when required, normal leap status, fresh Chrony samples, and no integer-second disagreement [1].
-- Commands such as `ppstest` should be short diagnostics, and the assistant should not silently restart services or alter the clock [1].
+- Chrony reach `377` is octal and means eight successful recent polls.
+- PPS can be electrically healthy while missing NMEA leaves Chrony unable to identify the correct second.
+- The approximately 100 ms assert/clear separation is pulse width, not capture latency; adding a 100 ms offset when `clear` is already on-time creates an error.
+- A healthy state requires advancing PPS counters, valid NMEA when required, normal leap status, fresh Chrony samples, and no integer-second disagreement.
+- Commands such as `ppstest` should be short diagnostics, and the assistant should not silently restart services or alter the clock.
