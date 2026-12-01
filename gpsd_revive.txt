@@ -1,0 +1,6 @@
+sudo systemctl restart gpsd.service
+sleep 5
+
+timeout 8 ntpshmmon
+gpspipe -w -n 15
+chronyc sources -v
