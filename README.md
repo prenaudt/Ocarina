@@ -1,3 +1,5 @@
+<img width="1142" height="892" alt="image" src="https://github.com/user-attachments/assets/033ca6ae-ab40-4c96-8035-bffd831e1ada" />
+
 ```
 sudo apt update
 sudo apt install python3-tk chrony
