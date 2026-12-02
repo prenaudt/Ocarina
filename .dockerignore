@@ -1,0 +1,24 @@
+# Git & version control
+.git
+.gitignore
+
+# Local ROS 2 colcon build artifacts (prevents host/container path conflicts)
+build/
+install/
+log/
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# IDE & OS clutter
+.vscode/
+.idea/
+.DS_Store
+
+# Docker files themselves (optional, keeps image clean)
+Dockerfile
+.dockerignore
