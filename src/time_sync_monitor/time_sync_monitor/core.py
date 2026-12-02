@@ -280,6 +280,9 @@ def format_age(seconds: float | None) -> str:
         return f"{seconds:.3f} s (future)"
     if seconds < 10:
         return f"{seconds:.3f} s"
+    if seconds > 60:
+        minutes, secs = divmod(seconds, 60)
+        return f"{minutes}m {secs:.1f}s"
     return f"{seconds:.1f} s"
 
 def format_reach(source: ChronySource | None) -> str:
