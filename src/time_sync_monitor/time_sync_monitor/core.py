@@ -290,6 +290,33 @@ def format_reach(source: ChronySource | None) -> str:
 def now_iso() -> str:
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
+def dataclass_to_jsonable(value: Any) -> Any:
+    if dataclasses.is_dataclass(value):
+        return {
+            field.name: dataclass_to_jsonable(getattr(value, field.name))
+            for field in dataclasses.fields(value)
+        }
+
+    if isinstance(value, enum.Enum):
+        return value.name
+
+    if isinstance(value, pathlib.Path):
+        return str(value)
+
+    if isinstance(value, tuple):
+        return [dataclass_to_jsonable(item) for item in value]
+
+    if isinstance(value, list):
+        return [dataclass_to_jsonable(item) for item in value]
+
+    if isinstance(value, dict):
+        return {
+            str(key): dataclass_to_jsonable(item)
+            for key, item in value.items()
+        }
+
+    return value
+
 def normalize_leap_status(value: str) -> str:
     """
     chronyc -c can report either text or a numeric leap status depending on
