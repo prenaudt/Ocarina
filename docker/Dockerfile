@@ -1,17 +1,24 @@
 FROM ros:jazzy-ros-base
 
-# Install Tkinter (and pip if you need extra Python packages)
-RUN apt-get update && apt-get install -y \
-    python3-tk \
-    python3-pip \
+SHELL ["/bin/bash", "-c"]
+
+# Build tools and application runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3-colcon-common-extensions \
+        python3-rosdep \
+        python3-tk \
+        chrony \
     && rm -rf /var/lib/apt/lists/*
 
-# Set up the ROS 2 workspace
 WORKDIR /ros2_ws
-COPY ./src ./src
 
-# Build your ROS 2 package
-RUN . /opt/ros/jazzy/setup.sh && colcon build
+# Copies repository-root/src into /ros2_ws/src
+COPY src/ src/
 
-# Source the workspace and launch your Tkinter GUI node
-CMD ["bash", "-c", "source /ros2_ws/install/setup.bash && ros2 run <your_package_name> <your_node_executable>"]
+# Install dependencies declared in package.xml, then build
+RUN rosdep update \
+    && rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y \
+    && source /opt/ros/jazzy/setup.bash \
+    && colcon build --symlink-install
+
+CMD ["bash"]
