@@ -1,0 +1,13 @@
+time_sync_monitor:
+  ros__parameters:
+    sample_period_s: 1.0
+    chronyc_timeout_s: 2.0
+    startup_grace_s: 120.0
+
+    pps_device: /dev/pps_vn310
+    pps_sysfs_name: serial0
+    pps_source_name: PPS
+    nmea_source_name: NMEA
+    require_nmea: true
+
+    hardware_id: vn310
