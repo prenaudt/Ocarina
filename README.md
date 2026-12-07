@@ -1,3 +1,111 @@
+# ROS2 Node Startup
+
+### Find the host PPS device
+
+Run on the host:
+
+```
+PPS_SYSFS="$(
+    grep -lx 'serial0' /sys/class/pps/pps*/name 2>/dev/null |
+    head -n 1
+)"
+
+if [ -z "$PPS_SYSFS" ]; then
+    echo "ERROR: no PPS source named serial0 found"
+else
+    PPS_DEVICE="/dev/$(basename "$(dirname "$PPS_SYSFS")")"
+    echo "PPS_DEVICE=$PPS_DEVICE"
+fi
+```
+
+Validate:
+```
+test -n "$PPS_DEVICE" &&
+test -c "$PPS_DEVICE" &&
+echo "Valid PPS device: $PPS_DEVICE"
+```
+
+### Start a new container
+
+```
+sudo docker run --rm -it \
+    --name time-sync-monitor \
+    --network host \
+    --device "${PPS_DEVICE}:/dev/pps_vn310" \
+    time-sync-monitor:jazzy
+```
+
+### Source ROS inside container
+
+```
+source /opt/ros/jazzy/setup.bash
+source /ros2_ws/install/setup.bash
+```
+
+Confirm packages installed:
+```
+ros2 pkg list | grep '^time_sync_monitor$'
+ros2 pkg executables time_sync_monitor
+```
+
+### Verify PPS Mapping
+
+```
+ls -l /dev/pps_vn310
+test -c /dev/pps_vn310 &&
+    echo "PPS device mapping successful"
+```
+
+Inspect Serial:
+```
+for path in /sys/class/pps/pps*; do
+    printf '%s: ' "$path"
+    cat "$path/name"
+done
+```
+
+### Launch Node
+```
+ros2 launch time_sync_monitor time_sync_monitor.launch.py
+```
+
+# Check Diagnostics
+
+### Open container
+
+```
+sudo docker exec -it time-sync-monitor bash
+```
+
+Source ROS:
+```
+source /opt/ros/jazzy/setup.bash
+source /ros2_ws/install/setup.bash
+```
+
+### Verify node loaded params
+```
+ros2 node list
+```
+
+List parameters:
+```
+ros2 param list /time_sync_monitor | sort
+```
+
+Dump alues:
+```
+ros2 param dump /time_sync_monitor
+```
+
+### Verify /diagnostics
+
+```
+ros2 topic echo /diagnostics --once
+ros2 topic hz /diagnostics
+```
+
+
 ```
 sudo apt update
 sudo apt install python3-tk chrony
