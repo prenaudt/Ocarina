@@ -437,8 +437,9 @@ class KernelPpsMonitor:
                 seconds_since_sequence_change=None,
                 error=f"failed reading kernel PPS sysfs data: {exc}",
             )
-
+        # Kernel PPS timestamps are CLOCK_REALTIME Unix timestamps.
         realtime_now = time.time()
+        # Sequence-stall detection must survive system-clock corrections.
         monotonic_now = time.monotonic()
 
         assert_age = (
@@ -1272,6 +1273,7 @@ class TimeSyncMonitor:
         self._config = config
         self._chrony = ChronyClient(config.chronyc_timeout_s)
         self._kernel_pps = KernelPpsMonitor(config)
+        # Startup grace is elapsed process runtime, not wall-clock time.
         self._started_monotonic = time.monotonic()
         self._hysteresis = LevelHysteresis(
             config.consecutive_failures,
@@ -1329,7 +1331,7 @@ class TimeSyncMonitor:
                 f"waiting for hysteresis; current sample is "
                 f"{raw_level.label} — {raw_summary}"
             )
-
+        # Informational wall-clock capture time; never use for deadlines.
         captured_timestamp_s = time.time()
 
         return MonitorSnapshot(
