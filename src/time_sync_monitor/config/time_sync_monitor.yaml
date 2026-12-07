@@ -1,5 +1,8 @@
 time_sync_monitor:
   ros__parameters:
+    use_sim_time: false
+    hardware_id: vn310
+
     sample_period_s: 1.0
     chronyc_timeout_s: 2.0
     startup_grace_s: 120.0
@@ -10,4 +13,33 @@ time_sync_monitor:
     nmea_source_name: NMEA
     require_nmea: true
 
-    hardware_id: vn310
+    consecutive_failures: 3
+    consecutive_recoveries: 5
+
+    kernel_pps_warn_age_s: 1.5
+    kernel_pps_error_age_s: 2.5
+
+    chrony_pps_warn_age_s: 8.0
+    chrony_pps_error_age_s: 12.0
+
+    nmea_warn_age_s: 3.0
+    nmea_error_age_s: 10.0
+
+    offset_warn_s: 0.000020
+    offset_error_s: 0.000100
+    offset_critical_s: 0.001000
+
+    rms_offset_warn_s: 0.000025
+    rms_offset_error_s: 0.000100
+
+    root_dispersion_warn_s: 0.000150
+    root_dispersion_error_s: 0.000500
+    root_dispersion_critical_s: 0.001000
+
+    pps_stddev_warn_s: 0.000010
+    pps_stddev_error_s: 0.000050
+
+    ntp_consensus_min_sources: 3
+    ntp_consensus_warn_s: 0.250
+    ntp_consensus_error_s: 0.500
+    integer_second_tolerance_s: 0.150

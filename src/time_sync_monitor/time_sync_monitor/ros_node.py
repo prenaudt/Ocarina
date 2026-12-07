@@ -87,49 +87,180 @@ class TimeSyncMonitorNode(Node):
 
     def _declare_parameters(self) -> None:
         """
-        Declare the externally configurable values exposed by this first node.
+        Declare all ROS parameters used by the time-sync monitor.
 
-        ROS requires parameters to be declared before they are read unless
-        undeclared parameters have explicitly been enabled.
-        """
-        self.declare_parameter("sample_period_s", 1.0)
-        self.declare_parameter("chronyc_timeout_s", 2.0)
-        self.declare_parameter("startup_grace_s", 120.0)
-
-        self.declare_parameter("pps_device", "/dev/pps_vn310")
-        self.declare_parameter("pps_sysfs_name", "serial0")
-        self.declare_parameter("pps_source_name", "PPS")
-        self.declare_parameter("nmea_source_name", "NMEA")
-        self.declare_parameter("require_nmea", True)
-
-        self.declare_parameter("hardware_id", "vn310")
-
-    def _load_config(self) -> MonitorConfig:
-        """
-        Convert ROS parameter values into the program's MonitorConfig.
-
-        ROS parameters support primitive values such as strings, integers,
-        floats, booleans, and arrays. MonitorConfig expects pps_device to be a
-        pathlib.Path, so that field needs an explicit conversion.
+        MonitorConfig provides the authoritative defaults. ROS parameters support
+        primitive types, so pathlib.Path values must be declared as strings.
         """
         defaults = MonitorConfig()
 
-        def float_parameter(name: str, default: float) -> float:
-            value = self.get_parameter(name).value
-            if value is None:
-                return default
-            return float(value)
+        # Sampling and startup behavior.
+        self.declare_parameter(
+            "sample_period_s",
+            defaults.sample_period_s,
+        )
+        self.declare_parameter(
+            "chronyc_timeout_s",
+            defaults.chronyc_timeout_s,
+        )
+        self.declare_parameter(
+            "startup_grace_s",
+            defaults.startup_grace_s,
+        )
+
+        # PPS and Chrony source identification.
+        self.declare_parameter(
+            "pps_device",
+            str(defaults.pps_device),
+        )
+        self.declare_parameter(
+            "pps_sysfs_name",
+            defaults.pps_sysfs_name,
+        )
+        self.declare_parameter(
+            "pps_source_name",
+            defaults.pps_source_name,
+        )
+        self.declare_parameter(
+            "nmea_source_name",
+            defaults.nmea_source_name,
+        )
+        self.declare_parameter(
+            "require_nmea",
+            defaults.require_nmea,
+        )
+
+        # Health-level hysteresis.
+        self.declare_parameter(
+            "consecutive_failures",
+            defaults.consecutive_failures,
+        )
+        self.declare_parameter(
+            "consecutive_recoveries",
+            defaults.consecutive_recoveries,
+        )
+
+        # Kernel PPS freshness.
+        self.declare_parameter(
+            "kernel_pps_warn_age_s",
+            defaults.kernel_pps_warn_age_s,
+        )
+        self.declare_parameter(
+            "kernel_pps_error_age_s",
+            defaults.kernel_pps_error_age_s,
+        )
+
+        # Chrony PPS freshness.
+        self.declare_parameter(
+            "chrony_pps_warn_age_s",
+            defaults.chrony_pps_warn_age_s,
+        )
+        self.declare_parameter(
+            "chrony_pps_error_age_s",
+            defaults.chrony_pps_error_age_s,
+        )
+
+        # Chrony NMEA freshness.
+        self.declare_parameter(
+            "nmea_warn_age_s",
+            defaults.nmea_warn_age_s,
+        )
+        self.declare_parameter(
+            "nmea_error_age_s",
+            defaults.nmea_error_age_s,
+        )
+
+        # Current system offset thresholds.
+        self.declare_parameter(
+            "offset_warn_s",
+            defaults.offset_warn_s,
+        )
+        self.declare_parameter(
+            "offset_error_s",
+            defaults.offset_error_s,
+        )
+        self.declare_parameter(
+            "offset_critical_s",
+            defaults.offset_critical_s,
+        )
+
+        # RMS offset thresholds.
+        self.declare_parameter(
+            "rms_offset_warn_s",
+            defaults.rms_offset_warn_s,
+        )
+        self.declare_parameter(
+            "rms_offset_error_s",
+            defaults.rms_offset_error_s,
+        )
+
+        # Root-dispersion thresholds.
+        self.declare_parameter(
+            "root_dispersion_warn_s",
+            defaults.root_dispersion_warn_s,
+        )
+        self.declare_parameter(
+            "root_dispersion_error_s",
+            defaults.root_dispersion_error_s,
+        )
+        self.declare_parameter(
+            "root_dispersion_critical_s",
+            defaults.root_dispersion_critical_s,
+        )
+
+        # PPS source standard-deviation thresholds.
+        self.declare_parameter(
+            "pps_stddev_warn_s",
+            defaults.pps_stddev_warn_s,
+        )
+        self.declare_parameter(
+            "pps_stddev_error_s",
+            defaults.pps_stddev_error_s,
+        )
+
+        # Independent NTP-source consensus thresholds.
+        self.declare_parameter(
+            "ntp_consensus_min_sources",
+            defaults.ntp_consensus_min_sources,
+        )
+        self.declare_parameter(
+            "ntp_consensus_warn_s",
+            defaults.ntp_consensus_warn_s,
+        )
+        self.declare_parameter(
+            "ntp_consensus_error_s",
+            defaults.ntp_consensus_error_s,
+        )
+        self.declare_parameter(
+            "integer_second_tolerance_s",
+            defaults.integer_second_tolerance_s,
+        )
+
+        # ROS diagnostic metadata; this is not a MonitorConfig field.
+        self.declare_parameter(
+            "hardware_id",
+            "vn310",
+        )
+
+    def _load_config(self) -> MonitorConfig:
+        """
+        Load declared ROS parameters into MonitorConfig.
+
+        ROS parameters contain primitive values. Convert pps_device back to
+        pathlib.Path because that is the type expected by MonitorConfig.
+        """
+        defaults = MonitorConfig()
 
         return dataclasses.replace(
             defaults,
-            sample_period_s=float_parameter(
-                "sample_period_s", defaults.sample_period_s
+            sample_period_s=float(
+                self.get_parameter("sample_period_s").value
             ),
-            chronyc_timeout_s=float_parameter(
-                "chronyc_timeout_s", defaults.chronyc_timeout_s
+            chronyc_timeout_s=float(
+                self.get_parameter("chronyc_timeout_s").value
             ),
-            startup_grace_s=float_parameter(
-                "startup_grace_s", defaults.startup_grace_s
+            startup_grace_s=float(
+                self.get_parameter("startup_grace_s").value
             ),
             pps_device=pathlib.Path(
                 str(self.get_parameter("pps_device").value)
@@ -145,6 +276,72 @@ class TimeSyncMonitorNode(Node):
             ),
             require_nmea=bool(
                 self.get_parameter("require_nmea").value
+            ),
+            consecutive_failures=int(
+                self.get_parameter("consecutive_failures").value
+            ),
+            consecutive_recoveries=int(
+                self.get_parameter("consecutive_recoveries").value
+            ),
+            kernel_pps_warn_age_s=float(
+                self.get_parameter("kernel_pps_warn_age_s").value
+            ),
+            kernel_pps_error_age_s=float(
+                self.get_parameter("kernel_pps_error_age_s").value
+            ),
+            chrony_pps_warn_age_s=float(
+                self.get_parameter("chrony_pps_warn_age_s").value
+            ),
+            chrony_pps_error_age_s=float(
+                self.get_parameter("chrony_pps_error_age_s").value
+            ),
+            nmea_warn_age_s=float(
+                self.get_parameter("nmea_warn_age_s").value
+            ),
+            nmea_error_age_s=float(
+                self.get_parameter("nmea_error_age_s").value
+            ),
+            offset_warn_s=float(
+                self.get_parameter("offset_warn_s").value
+            ),
+            offset_error_s=float(
+                self.get_parameter("offset_error_s").value
+            ),
+            offset_critical_s=float(
+                self.get_parameter("offset_critical_s").value
+            ),
+            rms_offset_warn_s=float(
+                self.get_parameter("rms_offset_warn_s").value
+            ),
+            rms_offset_error_s=float(
+                self.get_parameter("rms_offset_error_s").value
+            ),
+            root_dispersion_warn_s=float(
+                self.get_parameter("root_dispersion_warn_s").value
+            ),
+            root_dispersion_error_s=float(
+                self.get_parameter("root_dispersion_error_s").value
+            ),
+            root_dispersion_critical_s=float(
+                self.get_parameter("root_dispersion_critical_s").value
+            ),
+            pps_stddev_warn_s=float(
+                self.get_parameter("pps_stddev_warn_s").value
+            ),
+            pps_stddev_error_s=float(
+                self.get_parameter("pps_stddev_error_s").value
+            ),
+            ntp_consensus_min_sources=int(
+                self.get_parameter("ntp_consensus_min_sources").value
+            ),
+            ntp_consensus_warn_s=float(
+                self.get_parameter("ntp_consensus_warn_s").value
+            ),
+            ntp_consensus_error_s=float(
+                self.get_parameter("ntp_consensus_error_s").value
+            ),
+            integer_second_tolerance_s=float(
+                self.get_parameter("integer_second_tolerance_s").value
             ),
         )
 
