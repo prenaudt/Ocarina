@@ -11,6 +11,7 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from rclpy.node import Node
 
 from time_sync_monitor.core import (
+    Finding,
     HealthLevel,
     MonitorConfig,
     MonitorSnapshot,
@@ -20,7 +21,7 @@ from time_sync_monitor.core import (
 )
 
 
-LEVEL_MAP = {
+LEVEL_MAP: dict[HealthLevel, bytes] = {
     HealthLevel.OK: DiagnosticStatus.OK,
     HealthLevel.WARN: DiagnosticStatus.WARN,
     HealthLevel.ERROR: DiagnosticStatus.ERROR,
@@ -373,9 +374,91 @@ class TimeSyncMonitorNode(Node):
         message.header.stamp = self.get_clock().now().to_msg()
         message.status = [
             self._make_overall_status(snapshot),
+            self._make_kernel_pps_status(snapshot),
+            self._make_chrony_status(snapshot),
+            self._make_chrony_pps_status(snapshot),
+            self._make_chrony_nmea_status(snapshot),
+            self._make_ntp_consensus_status(snapshot),
         ]
 
         self._publisher.publish(message)
+
+    def _hardware_id(self) -> str:
+        return str(self.get_parameter("hardware_id").value)
+
+
+    def _make_status(
+        self,
+        *,
+        name: str,
+        level: bytes,
+        message: str,
+        values: list[KeyValue],
+    ) -> DiagnosticStatus:
+        status = DiagnosticStatus()
+        status.name = name
+        status.hardware_id = self._hardware_id()
+        status.level = level
+        status.message = message
+        status.values = values
+        return status
+
+
+    def _status_from_findings(
+        self,
+        *,
+        name: str,
+        healthy_message: str,
+        findings: list[Finding],
+        values: list[KeyValue],
+    ) -> DiagnosticStatus:
+        if not findings:
+            return self._make_status(
+                name=name,
+                level=DiagnosticStatus.OK,
+                message=healthy_message,
+                values=values,
+            )
+
+        level: bytes
+
+        if any(
+            finding.level == HealthLevel.ERROR
+            for finding in findings
+        ):
+            level = DiagnosticStatus.ERROR
+        elif any(
+            finding.level == HealthLevel.WARN
+            for finding in findings
+        ):
+            level = DiagnosticStatus.WARN
+        else:
+            level = DiagnosticStatus.STALE
+
+        message = "; ".join(
+            finding.message
+            for finding in findings
+        )
+
+        return self._make_status(
+            name=name,
+            level=level,
+            message=message,
+            values=values,
+        )
+
+
+    def _select_findings(
+        self,
+        snapshot: MonitorSnapshot,
+        names: set[str],
+    ) -> list[Finding]:
+        return [
+            finding
+            for finding in snapshot.raw_findings
+            if finding.name in names
+        ]
+
 
     def _make_overall_status(
         self,
@@ -383,9 +466,7 @@ class TimeSyncMonitorNode(Node):
     ) -> DiagnosticStatus:
         status = DiagnosticStatus()
         status.name = "time_sync/overall"
-        status.hardware_id = str(
-            self.get_parameter("hardware_id").value
-        )
+        status.hardware_id = self._hardware_id()
         status.level = LEVEL_MAP.get(
             snapshot.level,
             DiagnosticStatus.STALE,
@@ -567,23 +648,402 @@ class TimeSyncMonitorNode(Node):
         status.values = values
         return status
 
+    def _make_kernel_pps_status(
+        self,
+        snapshot: MonitorSnapshot,
+    ) -> DiagnosticStatus:
+        pps = snapshot.kernel_pps
+
+        findings = self._select_findings(
+            snapshot,
+            {
+                "PPS device",
+                "Kernel PPS",
+                "Kernel PPS event",
+                "Kernel PPS sequence",
+            },
+        )
+
+        values = [
+            key_value("captured_at", snapshot.captured_at),
+            key_value("requested_device", pps.requested_device),
+            key_value("device_exists", pps.device_exists),
+            key_value("resolved_device", pps.resolved_device),
+            key_value("sysfs_directory", pps.sysfs_directory),
+            key_value("sysfs_name", pps.sysfs_name),
+            key_value("freshest_edge", pps.freshest_edge),
+            key_value("freshest_age_s", pps.freshest_age_s),
+            key_value("assert_sequence", pps.assert_edge.sequence),
+            key_value("assert_age_s", pps.assert_edge.age_s),
+            key_value("clear_sequence", pps.clear_edge.sequence),
+            key_value("clear_age_s", pps.clear_edge.age_s),
+            key_value(
+                "sequence_advancing",
+                pps.sequence_advancing,
+            ),
+            key_value(
+                "seconds_since_sequence_change",
+                pps.seconds_since_sequence_change,
+            ),
+            key_value("error", pps.error),
+        ]
+
+        return self._status_from_findings(
+            name="time_sync/kernel_pps",
+            healthy_message="Kernel PPS events are fresh and advancing",
+            findings=findings,
+            values=values,
+        )
+
+    def _make_chrony_status(
+        self,
+        snapshot: MonitorSnapshot,
+    ) -> DiagnosticStatus:
+        findings = self._select_findings(
+            snapshot,
+            {
+                "chronyd",
+                "Leap status",
+                "System time offset",
+                "RMS offset",
+                "Root dispersion",
+            },
+        )
+
+        values = [
+            key_value("captured_at", snapshot.captured_at),
+            key_value("available", snapshot.chrony_available),
+            key_value("error", snapshot.chrony_error),
+        ]
+
+        tracking = snapshot.tracking
+
+        if tracking is not None:
+            values.extend(
+                [
+                    key_value(
+                        "reference_id",
+                        tracking.reference_id,
+                    ),
+                    key_value("stratum", tracking.stratum),
+                    key_value(
+                        "reference_time",
+                        tracking.reference_time,
+                    ),
+                    key_value(
+                        "leap_status",
+                        tracking.leap_status,
+                    ),
+                    key_value(
+                        "system_time_s",
+                        tracking.system_time_s,
+                    ),
+                    key_value(
+                        "last_offset_s",
+                        tracking.last_offset_s,
+                    ),
+                    key_value(
+                        "rms_offset_s",
+                        tracking.rms_offset_s,
+                    ),
+                    key_value(
+                        "root_delay_s",
+                        tracking.root_delay_s,
+                    ),
+                    key_value(
+                        "root_dispersion_s",
+                        tracking.root_dispersion_s,
+                    ),
+                ]
+            )
+
+        if not snapshot.chrony_available:
+            return self._make_status(
+                name="time_sync/chrony",
+                level=DiagnosticStatus.ERROR,
+                message=(
+                    snapshot.chrony_error
+                    or "chronyc could not communicate with chronyd"
+                ),
+                values=values,
+            )
+
+        if tracking is None:
+            return self._make_status(
+                name="time_sync/chrony",
+                level=DiagnosticStatus.STALE,
+                message="Chrony tracking data is unavailable",
+                values=values,
+            )
+
+        return self._status_from_findings(
+            name="time_sync/chrony",
+            healthy_message="Chrony tracking is healthy",
+            findings=findings,
+            values=values,
+        )
+
+    def _make_chrony_pps_status(
+        self,
+        snapshot: MonitorSnapshot,
+    ) -> DiagnosticStatus:
+        findings = self._select_findings(
+            snapshot,
+            {
+                "Chrony PPS",
+                "Chrony PPS reach",
+                "Chrony PPS age",
+                "Chrony PPS selection",
+                "PPS statistics",
+                "PPS standard deviation",
+            },
+        )
+
+        pps_source = find_source(
+            snapshot.sources,
+            self._config.pps_source_name,
+        )
+
+        values = [
+            key_value("captured_at", snapshot.captured_at),
+            key_value(
+                "configured_source_name",
+                self._config.pps_source_name,
+            ),
+        ]
+
+        if pps_source is not None:
+            values.extend(
+                [
+                    key_value("state", pps_source.state),
+                    key_value("stratum", pps_source.stratum),
+                    key_value("poll", pps_source.poll),
+                    key_value("reach", pps_source.reach_text),
+                    key_value("last_rx_s", pps_source.last_rx_s),
+                    key_value(
+                        "adjusted_offset_s",
+                        pps_source.adjusted_offset_s,
+                    ),
+                    key_value(
+                        "measured_offset_s",
+                        pps_source.measured_offset_s,
+                    ),
+                    key_value(
+                        "estimated_error_s",
+                        pps_source.estimated_error_s,
+                    ),
+                ]
+            )
+
+        if not snapshot.chrony_available:
+            return self._make_status(
+                name="time_sync/chrony_pps",
+                level=DiagnosticStatus.STALE,
+                message="PPS refclock cannot be evaluated because Chrony is unavailable",
+                values=values,
+            )
+
+        return self._status_from_findings(
+            name="time_sync/chrony_pps",
+            healthy_message="Chrony PPS refclock is healthy and selected",
+            findings=findings,
+            values=values,
+        )
+
+    def _make_chrony_nmea_status(
+        self,
+        snapshot: MonitorSnapshot,
+    ) -> DiagnosticStatus:
+        findings = self._select_findings(
+            snapshot,
+            {
+                "NMEA",
+                "NMEA reach",
+                "NMEA age",
+                "NMEA statistics",
+            },
+        )
+
+        nmea_source = find_source(
+            snapshot.sources,
+            self._config.nmea_source_name,
+        )
+
+        values = [
+            key_value("captured_at", snapshot.captured_at),
+            key_value("required", self._config.require_nmea),
+            key_value(
+                "configured_source_name",
+                self._config.nmea_source_name,
+            ),
+        ]
+
+        if nmea_source is not None:
+            values.extend(
+                [
+                    key_value("state", nmea_source.state),
+                    key_value("stratum", nmea_source.stratum),
+                    key_value("poll", nmea_source.poll),
+                    key_value("reach", nmea_source.reach_text),
+                    key_value(
+                        "last_rx_s",
+                        nmea_source.last_rx_s,
+                    ),
+                    key_value(
+                        "adjusted_offset_s",
+                        nmea_source.adjusted_offset_s,
+                    ),
+                    key_value(
+                        "measured_offset_s",
+                        nmea_source.measured_offset_s,
+                    ),
+                    key_value(
+                        "estimated_error_s",
+                        nmea_source.estimated_error_s,
+                    ),
+                ]
+            )
+
+        if not self._config.require_nmea:
+            return self._make_status(
+                name="time_sync/chrony_nmea",
+                level=DiagnosticStatus.OK,
+                message="NMEA monitoring is disabled",
+                values=values,
+            )
+
+        if not snapshot.chrony_available:
+            return self._make_status(
+                name="time_sync/chrony_nmea",
+                level=DiagnosticStatus.STALE,
+                message="NMEA refclock cannot be evaluated because Chrony is unavailable",
+                values=values,
+            )
+
+        return self._status_from_findings(
+            name="time_sync/chrony_nmea",
+            healthy_message="Chrony NMEA refclock is healthy",
+            findings=findings,
+            values=values,
+        )
+
+    def _make_ntp_consensus_status(
+        self,
+        snapshot: MonitorSnapshot,
+    ) -> DiagnosticStatus:
+        findings = self._select_findings(
+            snapshot,
+            {
+                "NTP consensus",
+            },
+        )
+
+        values = [
+            key_value("captured_at", snapshot.captured_at),
+            key_value(
+                "median_offset_s",
+                snapshot.ntp_median_offset_s,
+            ),
+            key_value(
+                "consensus_sources",
+                snapshot.ntp_consensus_sources,
+            ),
+            key_value(
+                "minimum_sources",
+                self._config.ntp_consensus_min_sources,
+            ),
+            key_value(
+                "warn_threshold_s",
+                self._config.ntp_consensus_warn_s,
+            ),
+            key_value(
+                "error_threshold_s",
+                self._config.ntp_consensus_error_s,
+            ),
+            key_value(
+                "integer_second_tolerance_s",
+                self._config.integer_second_tolerance_s,
+            ),
+        ]
+
+        if not snapshot.chrony_available:
+            return self._make_status(
+                name="time_sync/ntp_consensus",
+                level=DiagnosticStatus.STALE,
+                message="NTP consensus cannot be evaluated because Chrony is unavailable",
+                values=values,
+            )
+
+        if (
+            snapshot.ntp_consensus_sources
+            < self._config.ntp_consensus_min_sources
+        ):
+            return self._make_status(
+                name="time_sync/ntp_consensus",
+                level=DiagnosticStatus.STALE,
+                message=(
+                    "Insufficient eligible network sources: "
+                    f"{snapshot.ntp_consensus_sources}/"
+                    f"{self._config.ntp_consensus_min_sources}"
+                ),
+                values=values,
+            )
+
+        return self._status_from_findings(
+            name="time_sync/ntp_consensus",
+            healthy_message="Independent NTP sources agree",
+            findings=findings,
+            values=values,
+        )
+    
     def _publish_worker_error(self, error: WorkerError) -> None:
         message = DiagnosticArray()
         message.header.stamp = self.get_clock().now().to_msg()
 
-        status = DiagnosticStatus()
-        status.name = "time_sync/overall"
-        status.hardware_id = str(
-            self.get_parameter("hardware_id").value
-        )
-        status.level = DiagnosticStatus.ERROR
-        status.message = error.message
-        status.values = [
+        common_values = [
             key_value("captured_at", error.captured_at),
             key_value("worker_error", error.message),
         ]
 
-        message.status = [status]
+        message.status = [
+            self._make_status(
+                name="time_sync/overall",
+                level=DiagnosticStatus.ERROR,
+                message=error.message,
+                values=list(common_values),
+            ),
+            self._make_status(
+                name="time_sync/kernel_pps",
+                level=DiagnosticStatus.STALE,
+                message="Monitor worker failed; status unavailable",
+                values=list(common_values),
+            ),
+            self._make_status(
+                name="time_sync/chrony",
+                level=DiagnosticStatus.STALE,
+                message="Monitor worker failed; status unavailable",
+                values=list(common_values),
+            ),
+            self._make_status(
+                name="time_sync/chrony_pps",
+                level=DiagnosticStatus.STALE,
+                message="Monitor worker failed; status unavailable",
+                values=list(common_values),
+            ),
+            self._make_status(
+                name="time_sync/chrony_nmea",
+                level=DiagnosticStatus.STALE,
+                message="Monitor worker failed; status unavailable",
+                values=list(common_values),
+            ),
+            self._make_status(
+                name="time_sync/ntp_consensus",
+                level=DiagnosticStatus.STALE,
+                message="Monitor worker failed; status unavailable",
+                values=list(common_values),
+            ),
+        ]
+
         self._publisher.publish(message)
 
     def destroy_node(self) -> None:
