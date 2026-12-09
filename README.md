@@ -1,10 +1,22 @@
 # ROS2 Node Startup
 
+### If needed, rebuild docker image
+
+From the repo root:
+
+```bash
+sudo docker build \
+    --network=host \
+    --file docker/Dockerfile \
+    --tag time-sync-monitor:jazzy \
+    .
+```
+
 ### Find the host PPS device
 
 Run on the host:
 
-```
+```bash
 PPS_SYSFS="$(
     grep -lx 'serial0' /sys/class/pps/pps*/name 2>/dev/null |
     head -n 1
@@ -19,7 +31,7 @@ fi
 ```
 
 Validate:
-```
+```bash
 test -n "$PPS_DEVICE" &&
 test -c "$PPS_DEVICE" &&
 echo "Valid PPS device: $PPS_DEVICE"
@@ -27,7 +39,7 @@ echo "Valid PPS device: $PPS_DEVICE"
 
 ### Start a new container
 
-```
+```bash
 sudo docker run --rm -it \
     --name time-sync-monitor \
     --network host \
@@ -37,27 +49,27 @@ sudo docker run --rm -it \
 
 ### Source ROS inside container
 
-```
+```bash
 source /opt/ros/jazzy/setup.bash
 source /ros2_ws/install/setup.bash
 ```
 
 Confirm packages installed:
-```
+```bash
 ros2 pkg list | grep '^time_sync_monitor$'
 ros2 pkg executables time_sync_monitor
 ```
 
 ### Verify PPS Mapping
 
-```
+```bash
 ls -l /dev/pps_vn310
 test -c /dev/pps_vn310 &&
     echo "PPS device mapping successful"
 ```
 
 Inspect Serial:
-```
+```bash
 for path in /sys/class/pps/pps*; do
     printf '%s: ' "$path"
     cat "$path/name"
@@ -65,7 +77,7 @@ done
 ```
 
 ### Launch Node
-```
+```bash
 ros2 launch time_sync_monitor time_sync_monitor.launch.py
 ```
 
@@ -73,40 +85,41 @@ ros2 launch time_sync_monitor time_sync_monitor.launch.py
 
 ### Open container
 
-```
+```bash
 sudo docker exec -it time-sync-monitor bash
 ```
 
 Source ROS:
-```
+```bash
 source /opt/ros/jazzy/setup.bash
 source /ros2_ws/install/setup.bash
 ```
 
 ### Verify node loaded params
-```
+```bash
 ros2 node list
 ```
 
 List parameters:
-```
+```bash
 ros2 param list /time_sync_monitor | sort
 ```
 
 Dump alues:
-```
+```bash
 ros2 param dump /time_sync_monitor
 ```
 
 ### Verify /diagnostics
 
-```
+```bash
 ros2 topic echo /diagnostics --once
 ros2 topic hz /diagnostics
 ```
 
+# Simple program executable
 
-```
+```bash
 sudo apt update
 sudo apt install python3-tk chrony
 
@@ -115,7 +128,7 @@ chmod +x timeSync_monitor.py
 ```
 
 For the current VN-310 configuration:
-```
+```bash
 ./timeSync_monitor.py \
 --pps-device /dev/pps_vn310 \
 --pps-sysfs-name serial0 \
@@ -125,7 +138,7 @@ For the current VN-310 configuration:
 ```
 
 If NMEA has not yet been added to chrony
-```
+```bash
 ./timeSync_monitor.py --no-require-nmea
 ```
 
