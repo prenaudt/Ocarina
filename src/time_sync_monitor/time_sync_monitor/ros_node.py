@@ -995,7 +995,7 @@ class TimeSyncMonitorNode(Node):
             findings=findings,
             values=values,
         )
-    
+
     def _publish_worker_error(self, error: WorkerError) -> None:
         message = DiagnosticArray()
         message.header.stamp = self.get_clock().now().to_msg()
