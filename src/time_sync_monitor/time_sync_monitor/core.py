@@ -10,9 +10,8 @@ import queue
 import statistics
 import subprocess
 import threading
-import time
-
 from collections.abc import Iterable
+import time
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -211,11 +210,7 @@ def safe_int(text: str) -> int | None:
 
 
 def parse_reach(text: str) -> int | None:
-    """
-    chrony displays reachability as an octal shift register.
-
-    "377" means all eight recent polls succeeded.
-    """
+    """Parse Chrony's octal reachability shift register."377" means all eight recent polls succeeded."""
     text = text.strip()
 
     if not text or text in {"-", "?"}:
@@ -321,15 +316,10 @@ def dataclass_to_jsonable(value: Any) -> Any:
     return value
 
 def normalize_leap_status(value: str) -> str:
-    """
-    chronyc -c can report either text or a numeric leap status depending on
-    chrony version/build.
+    """Normalize the Chrony leap status.
 
-    chrony/NTP leap values:
-        0 = normal
-        1 = insert second
-        2 = delete second
-        3 = not synchronized
+    Chronyc CSV output may report either textual or numeric leap-status
+    values, depending on the Chrony version and build.
     """
     value = value.strip()
     mapping = {
@@ -354,11 +344,7 @@ class KernelPpsMonitor:
 
     @staticmethod
     def parse_pps_timestamp(text: str) -> tuple[float | None, int | None]:
-        """
-        Parse a sysfs PPS timestamp such as:
-
-            1795190400.123456789#42
-        """
+        """Parse a sysfs PPS timestamp and sequence number."""
         text = text.strip()
 
         if "#" not in text:

@@ -5,8 +5,8 @@ import json
 import pathlib
 import queue
 import sys
-import threading
 import dataclasses
+import threading
 import datetime as dt
 import tkinter as tk
 
@@ -15,20 +15,17 @@ from typing import Any
 
 from time_sync_monitor.core import (
     ChronySource,
+    dataclass_to_jsonable,
     Finding,
+    format_age,
+    format_duration,
     HealthLevel,
     KernelPpsStatus,
     MonitorConfig,
     MonitorSnapshot,
     MonitorWorker,
     SourceStats,
-    TrackingStatus,
     WorkerError,
-    dataclass_to_jsonable,
-    find_source,
-    find_stats,
-    format_age,
-    format_duration,
 )
 
 # ---------------------------------------------------------------------------

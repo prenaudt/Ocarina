@@ -5,19 +5,18 @@ import pathlib
 import queue
 import threading
 from typing import Any
-
-import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+import rclpy
 from rclpy.node import Node
 
 from time_sync_monitor.core import (
+    find_source,
     Finding,
     HealthLevel,
     MonitorConfig,
     MonitorSnapshot,
     MonitorWorker,
     WorkerError,
-    find_source,
 )
 
 
