@@ -774,7 +774,7 @@ def evaluate_ntp_consensus(
             and source.reach is not None
             and source.reach > 0
             and source.adjusted_offset_s is not None
-            and source.state.strip() not in {"?", "x", "~"}
+            and source.state.strip() not in {"x", "~"}
         )
     ]
 
